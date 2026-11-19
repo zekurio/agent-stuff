@@ -1,5 +1,5 @@
 {
-  description = "Personal agent skills and Pi extensions";
+  description = "Personal agent skills";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -23,23 +23,8 @@
       default = self.packages.${system}.agent-stuff;
     });
 
-    checks = forAllSystems (system: let
-      pkgs = nixpkgs.legacyPackages.${system};
-      # The tests import only the Firecrawl client, so they need no npm deps.
-      extensions = nixpkgs.lib.fileset.toSource {
-        root = ./.;
-        fileset = ./extensions;
-      };
-    in {
+    checks = forAllSystems (system: {
       package = self.packages.${system}.agent-stuff;
-      extension-tests =
-        pkgs.runCommand "agent-stuff-extension-tests" {
-          nativeBuildInputs = [pkgs.nodejs_26];
-        } ''
-          cd ${extensions}
-          node --test "extensions/**/*.test.ts"
-          touch "$out"
-        '';
     });
 
     homeManagerModules = {
