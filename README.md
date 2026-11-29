@@ -94,7 +94,7 @@ Enable it in your Home Manager configuration:
 }
 ```
 
-The module links each skill at `~/.agents/skills`.
+The module links each skill at `~/.agents/skills` and `~/.gemini/config/skills`.
 
 The flake also exports `packages.<system>.default`,
 `packages.<system>.agent-stuff`, and an overlay that adds `pkgs.agent-stuff`.

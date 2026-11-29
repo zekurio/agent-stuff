@@ -5,10 +5,13 @@
   ...
 }: let
   cfg = config.programs.agent-stuff;
-  globalSkills = lib.mapAttrs' (name: _:
-    lib.nameValuePair ".agents/skills/${name}" {
-      source = "${cfg.package}/skills/${name}";
-    }) (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ../skills));
+  skills = lib.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ../skills));
+  linkSkills = dir:
+    lib.listToAttrs (map (name:
+      lib.nameValuePair "${dir}/${name}" {
+        source = "${cfg.package}/skills/${name}";
+      })
+    skills);
 in {
   imports = [
     (lib.mkRemovedOptionModule ["programs" "agent-stuff" "pi" "enable"] ''
@@ -28,6 +31,8 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    home.file = globalSkills;
+    home.file =
+      linkSkills ".agents/skills"
+      // linkSkills ".gemini/config/skills";
   };
 }
