@@ -9,8 +9,11 @@ My shared agent skills.
 | --- | --- |
 | [`babysit`](skills/babysit/SKILL.md) | Watches a PR through CI and review rounds, fixes findings, and merges it with `full-send`. |
 | [`bro`](skills/bro/SKILL.md) | Restates the last response in plain language. |
+| [`catch-up`](skills/catch-up/SKILL.md) | Re-orients an old thread: drops, cleans up, and settles obsolete work, or modernizes the branch and writes a 15-second ELI5. |
 | [`frontend-design`](skills/frontend-design/SKILL.md) | Guides distinctive visual design for frontend work. |
 | [`git-forges`](skills/git-forges/SKILL.md) | Inspects Git forges with Git, raw file requests, and forge-native CLIs. |
+| [`leaving-pr-comments`](skills/leaving-pr-comments/SKILL.md) | Formats agent-authored forge comments with model and user attribution and secret checks. |
+| [`modernize`](skills/modernize/SKILL.md) | Rebases an aging PR or branch onto latest base and checks whether its design still fits. |
 | [`sol-loop`](skills/sol-loop/SKILL.md) | Works through a review or discussion in rounds with a GPT-6.1 Sol subagent. |
 | [`unslop`](skills/unslop/SKILL.md) | Removes stock AI phrasing and rewrites prose in a human voice. |
 
