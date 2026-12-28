@@ -40,27 +40,18 @@ vendored source silently.
 | --- | --- |
 | [`firecrawl`](extensions/firecrawl) | Adds `web_search` and `web_extract` tools backed by [Firecrawl](https://firecrawl.dev). |
 | [`image-placeholders`](extensions/image-placeholders) | Shows pasted and dropped images as `[Image #N]` and attaches them to the prompt. |
-| [`openai-modes`](extensions/openai-modes) | Adds `/fast` and `/daybreak` menus for OpenAI models. |
+| [`openai-modes`](extensions/openai-modes) | Adds `/fast` for OpenAI models. |
 | [`strata`](extensions/strata) | Discovers loaded models from a local Strata server at startup and on `/model` refresh. |
 
-### OpenAI modes
+### OpenAI Fast mode
 
-Use `/fast` or `/daybreak` to change the current model's request settings.
-Each accepts `on`, `off`, or `auto`. Off explicitly requests standard processing
-or standard safeguards. Auto leaves the provider default alone. Choices stay
-with that model until you start, resume or reload a session.
+Use `/fast` for the current model or `/fast models` to choose another compatible
+model. `/fast on` requests priority processing and shows a Nerd Font bolt
+next to the model name. It indicates your selection, not the tier the server delivered.
+[Fast mode](https://developers.openai.com/api/docs/guides/fast-mode) can use more credits.
 
-Use `/fast models` or `/daybreak models` to choose a compatible model and then
-a mode. The menu shows the requirements for models in Pi's current selection.
-OpenAI checks your access. The footer shows what Pi requested and, when
-reported, what the last response used.
-
-[Fast mode](https://developers.openai.com/api/docs/guides/fast-mode)
-can use more credits. [Daybreak](https://developers.openai.com/api/docs/guides/daybreak)
-requires approval. On some general-purpose models, OpenAI requires a Red
-workspace for a Blue request. Individual Blue approval applies to the Codex
-sign-in path. Signing in to Pi with `/login openai` alone doesn’t establish
-Daybreak access.
+`/fast off` requests standard processing. `/fast auto` leaves the provider default
+alone. Choices reset when you start, resume or reload a session.
 
 ### Web search
 
