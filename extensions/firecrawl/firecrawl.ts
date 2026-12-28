@@ -6,6 +6,9 @@
  * meets the SDK's axios error handling, which needed patching under Bun.
  */
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 export const HOSTED_URL = "https://api.firecrawl.dev";
 
 export interface FirecrawlConfig {
@@ -21,8 +24,9 @@ export type ConfigResult =
 
 export function readConfig(
   env: Record<string, string | undefined>,
+  agentDir?: string,
 ): ConfigResult {
-  const apiKey = env.FIRECRAWL_API_KEY?.trim() || undefined;
+  let apiKey = env.FIRECRAWL_API_KEY?.trim() || undefined;
   const customUrl = env.FIRECRAWL_URL?.trim() || undefined;
   if (customUrl && !isHttpUrl(customUrl)) {
     return {
@@ -30,8 +34,19 @@ export function readConfig(
       reason: `FIRECRAWL_URL must be an http(s) URL, got "${customUrl}"`,
     };
   }
+  // A project may override FIRECRAWL_URL. Never send the saved cloud
+  // credential to a custom endpoint.
+  if (!apiKey && !customUrl && agentDir) {
+    try {
+      apiKey = readFileSync(join(agentDir, "firecrawl.key"), "utf8").trim();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        return { ok: false, reason: "Cannot read firecrawl.key in the Pi agent directory" };
+      }
+    }
+  }
   if (!apiKey && !customUrl) {
-    return { ok: false, reason: "FIRECRAWL_API_KEY is not set" };
+    return { ok: false, reason: "Set FIRECRAWL_API_KEY or put the key in the Pi agent directory’s firecrawl.key" };
   }
   return { ok: true, config: { baseUrl: customUrl ?? HOSTED_URL, apiKey } };
 }

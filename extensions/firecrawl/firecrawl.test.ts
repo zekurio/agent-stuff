@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import {
   HOSTED_URL,
@@ -29,10 +32,7 @@ function fakeFetch(status: number, body: unknown) {
 }
 
 test("readConfig needs a key unless a self-hosted URL is set", () => {
-  assert.deepEqual(readConfig({}), {
-    ok: false,
-    reason: "FIRECRAWL_API_KEY is not set",
-  });
+  assert.equal(readConfig({}).ok, false);
   assert.deepEqual(readConfig({ FIRECRAWL_API_KEY: " fc-1 " }), {
     ok: true,
     config: { baseUrl: HOSTED_URL, apiKey: "fc-1" },
@@ -42,6 +42,24 @@ test("readConfig needs a key unless a self-hosted URL is set", () => {
     config: { baseUrl: "http://localhost:3002", apiKey: undefined },
   });
   assert.equal(readConfig({ FIRECRAWL_URL: "file:///tmp" }).ok, false);
+});
+
+test("the saved cloud key is a fallback only for hosted Firecrawl", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-firecrawl-"));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const file = join(dir, "firecrawl.key");
+  assert.equal(readConfig({}, dir).ok, false);
+  writeFileSync(file, "\n");
+  assert.equal(readConfig({}, dir).ok, false);
+  writeFileSync(file, " fc-test\n");
+  assert.deepEqual(readConfig({}, dir), { ok: true, config });
+  assert.deepEqual(readConfig({ FIRECRAWL_API_KEY: "fc-env" }, dir), {
+    ok: true, config: { ...config, apiKey: "fc-env" },
+  });
+  const baseUrl = "http://localhost:3002";
+  assert.deepEqual(readConfig({ FIRECRAWL_URL: baseUrl }, dir), {
+    ok: true, config: { baseUrl, apiKey: undefined },
+  });
 });
 
 test("search sends filters and returns titles, URLs, and snippets", async () => {

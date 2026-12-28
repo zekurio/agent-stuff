@@ -40,7 +40,29 @@ vendored source silently.
 | --- | --- |
 | [`firecrawl`](extensions/firecrawl) | Adds `web_search` and `web_extract` tools backed by [Firecrawl](https://firecrawl.dev). |
 | [`image-placeholders`](extensions/image-placeholders) | Shows pasted and dropped images as `[Image #N]` and attaches them to the prompt. |
+| [`openai-modes`](extensions/openai-modes) | Adds `/fast` and `/daybreak` menus for OpenAI models. |
 | [`strata`](extensions/strata) | Discovers loaded models from a local Strata server at startup and on `/model` refresh. |
+
+### OpenAI modes
+
+Use `/fast` or `/daybreak` to change the current model's request settings.
+Each accepts `on`, `off`, or `auto`. Off explicitly requests standard processing
+or standard safeguards. Auto leaves the provider default alone. Choices stay
+with that model until you start, resume or reload a session.
+
+Use `/fast models` or `/daybreak models` to choose a compatible model and then
+a mode. The menu shows the requirements for models in Pi's current selection.
+OpenAI checks your access. The footer shows what Pi requested and, when
+reported, what the last response used.
+
+[Fast mode](https://developers.openai.com/api/docs/guides/fast-mode)
+can use more credits. [Daybreak](https://developers.openai.com/api/docs/guides/daybreak)
+requires approval. On some general-purpose models, OpenAI requires a Red
+workspace for a Blue request. Individual Blue approval applies to the Codex
+sign-in path. Signing in to Pi with `/login openai` alone doesn’t establish
+Daybreak access.
+
+### Web search
 
 `web_search` returns titles, URLs, and snippets. It can filter by domain
 and by recency. `web_extract` reads one page as markdown, 12,000 characters
@@ -49,9 +71,13 @@ only the passages around a literal match. Pi keeps scraped pages for 10
 minutes, so paging does not spend more credits.
 
 The Firecrawl tools call Firecrawl's REST API with `fetch` and have no runtime
-dependencies. They stay off until `FIRECRAWL_API_KEY` is set, and Pi warns at
-startup when it is missing. Set `FIRECRAWL_URL` to use a self-hosted instance,
-where the key is optional.
+dependencies. Put the key alone on one line in `~/.pi/agent/firecrawl.key`
+(mode `0600`) and run `/reload`. The file follows `PI_CODING_AGENT_DIR` if
+set. The environment variable `FIRECRAWL_API_KEY` takes precedence. For a
+self-hosted instance, set `FIRECRAWL_URL` and optionally `FIRECRAWL_API_KEY`.
+Custom endpoints never receive the key from the file.
+
+### Image placeholders
 
 Stock Pi saves a `Ctrl+V` image to a temp file and types that path into the
 prompt. The model then has to call `read` on the path to see the image.
@@ -67,6 +93,8 @@ character-by-character deletion. In bash mode (`!`) the real path is
 inserted. The extension replaces Pi's editor, so it conflicts with other
 extensions that also replace it.
 
+### Local models
+
 `strata` registers a `strata` provider pointing at `http://127.0.0.1:8080/v1`
 by default, overridable with `STRATA_BASE_URL` or `STRATA_URL` (and
 `STRATA_API_KEY` when the server requires a key). It probes `/v1/models` and
@@ -74,6 +102,8 @@ by default, overridable with `STRATA_BASE_URL` or `STRATA_URL` (and
 input, and per-family thinking levels, and refreshes the catalog when you open
 `/model`. When Strata is stopped or unreachable, it registers an empty model
 list without blocking Pi startup.
+
+### Installation
 
 Without Nix, install the package with Pi:
 

@@ -1,4 +1,4 @@
-import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, type ExtensionAPI, type Theme } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import {
@@ -142,11 +142,9 @@ const extractOutput = Type.Object({
 
 /**
  * Firecrawl web tools: web_search finds pages and web_extract reads one.
- * Both stay off until FIRECRAWL_API_KEY is set, or FIRECRAWL_URL names a
- * self-hosted instance.
  */
 export default function firecrawl(pi: ExtensionAPI) {
-  const configResult = readConfig(process.env);
+  const configResult = readConfig(process.env, getAgentDir());
   if (!configResult.ok) {
     const { reason } = configResult;
     pi.on("session_start", (event, ctx) => {

@@ -22,6 +22,7 @@
     "extensions": [
       "./extensions/firecrawl/index.ts",
       "./extensions/image-placeholders/index.ts",
+      "./extensions/openai-modes/index.ts",
       "./extensions/strata/index.ts"
     ],
     "skills": [
