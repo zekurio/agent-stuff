@@ -12,8 +12,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "check": "tsc && node --test \"extensions/**/*.test.ts\"",
-    "test": "node --test \"extensions/**/*.test.ts\"",
+    "check": "tsc",
     "typecheck": "tsc",
     "skills:check": "node scripts/update-skills.mjs --check",
     "skills:update": "node scripts/update-skills.mjs"

@@ -1,4 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { fastUsage, responseTier } from "./pricing.ts";
 import { fastFooter } from "./footer.ts";
 import { type Choice, type Model, route, supports } from "./modes.ts";
 
@@ -7,6 +8,7 @@ const key = (model: Model) => `${model.provider}/${model.id}`;
 export default function openaiModes(pi: ExtensionAPI) {
   const choices = new Map<string, Choice>();
   let showingFast = false;
+  let pending: { model: NonNullable<ExtensionContext["model"]>; tier?: string } | undefined;
 
   function refresh(ctx: ExtensionContext, model = ctx.model) {
     if (ctx.mode !== "tui") return;
@@ -18,12 +20,28 @@ export default function openaiModes(pi: ExtensionAPI) {
 
   pi.on("session_start", (_event, ctx) => {
     choices.clear();
+    pending = undefined;
     refresh(ctx);
   });
   pi.on("model_select", (event, ctx) => refresh(ctx, event.model));
   pi.on("before_provider_request", (event, ctx) => {
     const model = ctx.model;
-    if (model) return route(event.payload, model, choices.get(key(model)));
+    const payload = model && route(event.payload, model, choices.get(key(model)));
+    pending = model && payload?.service_tier === "priority" ? { model } : undefined;
+    return payload;
+  });
+  pi.on("provider_stream_event", (event) => {
+    if (!pending || event.provider !== pending.model.provider || event.model !== pending.model.id) return;
+    const tier = responseTier(event.data);
+    if (tier) pending.tier = tier;
+  });
+  pi.on("message_end", ({ message }) => {
+    if (!pending || message.role !== "assistant") return;
+    const { model, tier } = pending;
+    pending = undefined;
+    if (message.provider !== model.provider || message.model !== model.id || message.api !== model.api) return;
+    const usage = fastUsage(model, message.usage, tier);
+    if (usage) return { message: { ...message, usage } };
   });
 
   async function pickModel(ctx: ExtensionContext) {

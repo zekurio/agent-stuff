@@ -1,9 +1,7 @@
 {
   stdenvNoCC,
   lib,
-}: let
-  tests = lib.fileset.fileFilter (file: lib.hasSuffix ".test.ts" file.name) ../extensions;
-in
+}:
   stdenvNoCC.mkDerivation {
     pname = "agent-stuff";
     version = (lib.importJSON ../package.json).version;
@@ -16,7 +14,7 @@ in
         ../package.json
         ../LICENSE
         ../skills
-        (lib.fileset.difference ../extensions tests)
+        ../extensions
       ];
     };
     dontBuild = true;

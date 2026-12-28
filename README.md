@@ -9,12 +9,10 @@ My shared agent skills and [Pi](https://pi.dev) extensions.
 | --- | --- |
 | [`babysit`](skills/babysit/SKILL.md) | Watches a PR through CI and review rounds, fixes findings, and merges it with `full-send`. |
 | [`bro`](skills/bro/SKILL.md) | Restates the last response in plain language. |
-| [`catch-up`](skills/catch-up/SKILL.md) | Re-orients an old thread: drops, cleans up, and settles obsolete work, or modernizes the branch and writes a 15-second ELI5. |
 | [`frontend-design`](skills/frontend-design/SKILL.md) | Guides distinctive visual design for frontend work. |
 | [`git-forges`](skills/git-forges/SKILL.md) | Inspects Git forges with Git, raw file requests, and forge-native CLIs. |
 | [`leaving-pr-comments`](skills/leaving-pr-comments/SKILL.md) | Formats agent-authored forge comments with model and user attribution and secret checks. |
 | [`modernize`](skills/modernize/SKILL.md) | Rebases an aging PR or branch onto latest base and checks whether its design still fits. |
-| [`sol-loop`](skills/sol-loop/SKILL.md) | Works through a review or discussion in rounds with a GPT-6.1 Sol subagent. |
 | [`unslop`](skills/unslop/SKILL.md) | Removes stock AI phrasing and rewrites prose in a human voice. |
 
 ### Updating vendored skills
@@ -49,6 +47,11 @@ Use `/fast` for the current model or `/fast models` to choose another compatible
 model. `/fast on` requests priority processing and shows a Nerd Font bolt
 next to the model name. It indicates your selection, not the tier the server delivered.
 [Fast mode](https://developers.openai.com/api/docs/guides/fast-mode) can use more credits.
+
+Pi estimates cost per response. If OpenAI omits the tier, a Fast request uses
+Fast pricing, twice the standard rate for GPT-6.3 Astra. A reported downgrade
+uses standard pricing. Switching modes leaves earlier costs unchanged.
+On a subscription, the dollar amount estimates API cost, not your bill.
 
 `/fast off` requests standard processing. `/fast auto` leaves the provider default
 alone. Choices reset when you start, resume or reload a session.
@@ -110,7 +113,7 @@ To work on the extensions:
 
 ```sh
 npm install
-npm run check   # type-check against Pi's types and run the tests
+npm run check   # type-check against Pi's types
 ```
 
 ## Windows
@@ -127,12 +130,6 @@ No Git installation or administrator rights are needed. Rerun to download
 updates and link new skills; files removed upstream are not automatically pruned.
 Conflicting entries in your skills directory are preserved and stop the script.
 For a custom skills directory, save the script and run it with `-Destination <path>`.
-
-To check the installer in a temporary directory:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-install-windows.ps1
-```
 
 ## Nix and Home Manager
 

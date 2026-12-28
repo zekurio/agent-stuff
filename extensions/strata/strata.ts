@@ -1,9 +1,7 @@
 /**
  * Client and model mapping for a local Strata inference server.
  *
- * Keeps runtime dependencies at zero (plain fetch) so Pi loads the extension
- * directly from the Nix store and unit tests run with `node --test` without
- * node_modules.
+ * Uses native fetch so Pi can load the extension from the Nix store without node_modules.
  */
 
 export const PROVIDER_ID = "strata";
