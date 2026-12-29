@@ -110,16 +110,18 @@ class ImageEditor extends CustomEditor {
       });
     }
 
-    const path = caps.images ? this.previewPath() : undefined;
+    return lines;
+  }
+
+  renderPreview(width: number): readonly string[] {
+    const path = getCapabilities().images ? this.previewPath() : undefined;
     if (!path) {
       this.preview = undefined;
     } else if (this.preview?.path !== path) {
       this.preview = { path };
       void this.loadPreview(this.preview);
     }
-    // Append after the editor so its cursor and mouse coordinates stay intact.
-    if (this.preview?.image) lines.push(...this.preview.image.render(width));
-    return lines;
+    return this.preview?.image?.render(width) ?? [];
   }
 
   private previewPath(): string | undefined {
@@ -209,7 +211,15 @@ export default function imagePlaceholders(pi: ExtensionAPI) {
   pi.on("session_start", (_event, ctx) => {
     if (!ctx.hasUI) return;
     const colorAnchor = (label: string) => ctx.ui.theme.fg("accent", label);
-    ctx.ui.setEditorComponent((...args) => new ImageEditor(images, colorAnchor, ...args));
+    let editor: ImageEditor | undefined;
+    ctx.ui.setEditorComponent((...args) => {
+      editor = new ImageEditor(images, colorAnchor, ...args);
+      return editor;
+    });
+    ctx.ui.setWidget("image-placeholders", () => ({
+      render: (width) => editor?.renderPreview(width) ?? [],
+      invalidate: () => {},
+    }));
   });
 
   // Attach the images behind each placeholder, so the model sees them in the

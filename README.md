@@ -43,8 +43,7 @@ vendored source silently.
 
 ### OpenAI Fast mode
 
-Press `Ctrl+F` or type `/fast` to open the Fast menu for the current model.
-The shortcut replaces Pi's `Ctrl+F` cursor movement. Use Right Arrow instead.
+Type `/fast` to open the Fast menu for the current model.
 Use `/fast models` to choose another compatible model.
 `/fast on` requests priority processing and shows a Nerd Font bolt
 next to the model name. It indicates your selection, not the tier the server delivered.
@@ -82,7 +81,7 @@ image to the prompt when you send it, so the model sees it right away.
 Dropping an image file into the terminal works the same way, whether the
 terminal sends a plain path, a quoted or escaped path, or a `file://` URI.
 
-In terminals with Kitty or iTerm2 graphics, a thumbnail appears below the
+In terminals with Kitty or iTerm2 graphics, a thumbnail appears above the
 prompt when you paste an image. Move the cursor onto a label to preview that
 image again. Move away to hide it. In terminals that support file links,
 Cmd-click or Ctrl-click a label to open the original file.

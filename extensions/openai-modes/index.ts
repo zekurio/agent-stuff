@@ -105,8 +105,4 @@ export default function openaiModes(pi: ExtensionAPI) {
     description: "Fast for this model and session (on, off, auto, models)",
     handler: fast,
   });
-  pi.registerShortcut("ctrl+f", {
-    description: "Open the Fast menu",
-    handler: (ctx) => fast("", ctx),
-  });
 }
