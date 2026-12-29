@@ -69,12 +69,14 @@ type Segmenter = (text: string, mode?: "grapheme" | "word") => Iterable<Segment>
  */
 class ImageEditor extends CustomEditor {
   private readonly images: ImageRegistry;
+  private readonly colorAnchor: (label: string) => string;
   private bracketedPaste: string | undefined;
   private preview: { path: string; image?: Image } | undefined;
 
-  constructor(images: ImageRegistry, ...args: EditorArgs) {
+  constructor(images: ImageRegistry, colorAnchor: (label: string) => string, ...args: EditorArgs) {
     super(...args);
     this.images = images;
+    this.colorAnchor = colorAnchor;
     this.makePlaceholdersAtomic();
   }
 
@@ -99,13 +101,13 @@ class ImageEditor extends CustomEditor {
   override render(width: number): string[] {
     const lines = super.render(width);
     const caps = getCapabilities();
-    if (caps.hyperlinks) {
-      for (const [i, line] of lines.entries()) {
-        lines[i] = line.replace(PLACEHOLDER, (label, id) => {
-          const path = this.images.get(Number(id));
-          return path ? hyperlink(label, pathToFileURL(path).href) : label;
-        });
-      }
+    for (const [i, line] of lines.entries()) {
+      lines[i] = line.replace(PLACEHOLDER, (label, id) => {
+        const path = this.images.get(Number(id));
+        if (!path) return label;
+        const anchor = this.colorAnchor(label);
+        return caps.hyperlinks ? hyperlink(anchor, pathToFileURL(path).href) : anchor;
+      });
     }
 
     const path = caps.images ? this.previewPath() : undefined;
@@ -206,7 +208,8 @@ export default function imagePlaceholders(pi: ExtensionAPI) {
 
   pi.on("session_start", (_event, ctx) => {
     if (!ctx.hasUI) return;
-    ctx.ui.setEditorComponent((...args) => new ImageEditor(images, ...args));
+    const colorAnchor = (label: string) => ctx.ui.theme.fg("accent", label);
+    ctx.ui.setEditorComponent((...args) => new ImageEditor(images, colorAnchor, ...args));
   });
 
   // Attach the images behind each placeholder, so the model sees them in the
