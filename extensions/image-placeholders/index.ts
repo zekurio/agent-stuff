@@ -1,15 +1,19 @@
 import { statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { getCapabilities, hyperlink, Image } from "@earendil-works/pi-tui";
 import type { ImageContent } from "@earendil-works/pi-ai";
 import {
   CustomEditor,
   detectSupportedImageMimeTypeFromFile,
   type ExtensionAPI,
+  resizeImage,
 } from "@earendil-works/pi-coding-agent";
 import {
   hasImageExtension,
   mergePlaceholders,
   pathCandidates,
+  PLACEHOLDER,
   placeholder,
   placeholderIds,
   type Segment,
@@ -66,6 +70,7 @@ type Segmenter = (text: string, mode?: "grapheme" | "word") => Iterable<Segment>
 class ImageEditor extends CustomEditor {
   private readonly images: ImageRegistry;
   private bracketedPaste: string | undefined;
+  private preview: { path: string; image?: Image } | undefined;
 
   constructor(images: ImageRegistry, ...args: EditorArgs) {
     super(...args);
@@ -89,6 +94,63 @@ class ImageEditor extends CustomEditor {
         (id) => this.images.has(id),
         mode === "word",
       );
+  }
+
+  override render(width: number): string[] {
+    const lines = super.render(width);
+    const caps = getCapabilities();
+    if (caps.hyperlinks) {
+      for (const [i, line] of lines.entries()) {
+        lines[i] = line.replace(PLACEHOLDER, (label, id) => {
+          const path = this.images.get(Number(id));
+          return path ? hyperlink(label, pathToFileURL(path).href) : label;
+        });
+      }
+    }
+
+    const path = caps.images ? this.previewPath() : undefined;
+    if (!path) {
+      this.preview = undefined;
+    } else if (this.preview?.path !== path) {
+      this.preview = { path };
+      void this.loadPreview(this.preview);
+    }
+    // Append after the editor so its cursor and mouse coordinates stay intact.
+    if (this.preview?.image) lines.push(...this.preview.image.render(width));
+    return lines;
+  }
+
+  private previewPath(): string | undefined {
+    const { line, col } = this.getCursor();
+    const text = this.getLines()[line] ?? "";
+    let path: string | undefined;
+    for (const match of text.matchAll(PLACEHOLDER)) {
+      if (match.index > col) break;
+      const end = match.index + match[0].length;
+      // Insertion normally leaves the cursor one space past the label.
+      if (col <= end || (col === end + 1 && text[end] === " ")) {
+        path = this.images.get(Number(match[1]));
+      }
+    }
+    return path;
+  }
+
+  private async loadPreview(preview: { path: string; image?: Image }): Promise<void> {
+    try {
+      const mime = await detectSupportedImageMimeTypeFromFile(preview.path);
+      if (!mime || this.preview !== preview) return;
+      const bytes = await readFile(preview.path);
+      if (this.preview !== preview) return;
+      const thumb = await resizeImage(bytes, mime, { maxWidth: 480, maxHeight: 240 });
+      if (!thumb || this.preview !== preview) return;
+      preview.image = new Image(thumb.data, thumb.mimeType, { fallbackColor: (s) => s }, {
+        maxWidthCells: 40,
+        maxHeightCells: 6,
+      });
+      this.tui.requestRender();
+    } catch {
+      // A missing or unreadable attachment is reported on submit.
+    }
   }
 
   override insertTextAtCursor(text: string): void {

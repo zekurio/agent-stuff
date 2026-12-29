@@ -66,41 +66,47 @@ export default function openaiModes(pi: ExtensionAPI) {
     return model;
   }
 
+  async function fast(args: string, ctx: ExtensionContext) {
+    if (!ctx.isIdle()) return ctx.ui.notify("Wait for the current response to finish.", "warning");
+    let model = ctx.model;
+    let action = args.trim().toLowerCase();
+    while (!action || action === "models") {
+      if (action === "models" || !model || !supports(model)) {
+        model = await pickModel(ctx);
+        if (!model) return;
+      }
+      const current = choices.get(key(model)) ?? "auto";
+      const options = new Map<string, Choice | "models">([
+        ["Auto · provider default", "auto"],
+        ["On · request Fast", "on"],
+        ["Off · use standard", "off"],
+        ["Models…", "models"],
+      ]);
+      const prompt = `${model.id} · Fast ${current} · Fast may use more credits`;
+      const label = await ctx.ui.select(prompt, [...options.keys()]);
+      const choice = label && options.get(label);
+      if (!choice) return;
+      action = choice;
+    }
+    if (!model || !supports(model)) {
+      ctx.ui.notify(`Use /fast models to choose a compatible OpenAI model.`, "warning");
+      return;
+    }
+    if (action !== "on" && action !== "off" && action !== "auto") {
+      ctx.ui.notify(`Usage: /fast [on|off|auto|models]`, "warning");
+      return;
+    }
+    if (action === "auto") choices.delete(key(model));
+    else choices.set(key(model), action);
+    refresh(ctx, model);
+  }
+
   pi.registerCommand("fast", {
-    description: `Fast for this model and session (on, off, auto, models)`,
-    handler: async (args, ctx) => {
-      if (!ctx.isIdle()) return ctx.ui.notify("Wait for the current response to finish.", "warning");
-      let model = ctx.model;
-      let action = args.trim().toLowerCase();
-      while (!action || action === "models") {
-        if (action === "models" || !model || !supports(model)) {
-          model = await pickModel(ctx);
-          if (!model) return;
-        }
-        const current = choices.get(key(model)) ?? "auto";
-        const options = new Map<string, Choice | "models">([
-          ["Auto · provider default", "auto"],
-          ["On · request Fast", "on"],
-          ["Off · use standard", "off"],
-          ["Models…", "models"],
-        ]);
-        const prompt = `${model.id} · Fast ${current} · Fast may use more credits`;
-        const label = await ctx.ui.select(prompt, [...options.keys()]);
-        const choice = label && options.get(label);
-        if (!choice) return;
-        action = choice;
-      }
-      if (!model || !supports(model)) {
-        ctx.ui.notify(`Use /fast models to choose a compatible OpenAI model.`, "warning");
-        return;
-      }
-      if (action !== "on" && action !== "off" && action !== "auto") {
-        ctx.ui.notify(`Usage: /fast [on|off|auto|models]`, "warning");
-        return;
-      }
-      if (action === "auto") choices.delete(key(model));
-      else choices.set(key(model), action);
-      refresh(ctx, model);
-    },
+    description: "Fast for this model and session (on, off, auto, models)",
+    handler: fast,
+  });
+  pi.registerShortcut("ctrl+f", {
+    description: "Open the Fast menu",
+    handler: (ctx) => fast("", ctx),
   });
 }

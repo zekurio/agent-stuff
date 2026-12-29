@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 /** Extensions Pi can send as image content. Mime is checked again on submit. */
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"]);
 
-const PLACEHOLDER = /\[Image #(\d+)\]/g;
+export const PLACEHOLDER = /\[Image #(\d+)\]/g;
 
 export function placeholder(id: number): string {
   return `[Image #${id}]`;
