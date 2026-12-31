@@ -10,9 +10,8 @@ import {
 /**
  * Dynamic provider for a local Strata inference server.
  *
- * Probes Strata's OpenAI-compatible `/v1/models` endpoint at startup and on
- * `/model` refresh. Fails closed cleanly to an empty catalog when Strata is
- * stopped or unreachable.
+ * Probes Strata's `/v1/models` endpoint at startup and on `/model` refresh.
+ * Returns an empty catalog when Strata is stopped or unreachable.
  */
 export default async function strata(pi: ExtensionAPI): Promise<void> {
   const configResult = readConfig(process.env);

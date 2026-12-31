@@ -38,24 +38,7 @@ vendored source silently.
 | --- | --- |
 | [`firecrawl`](extensions/firecrawl) | Adds `web_search` and `web_extract` tools backed by [Firecrawl](https://firecrawl.dev). |
 | [`image-placeholders`](extensions/image-placeholders) | Shows pasted and dropped images as `[Image #N]` and attaches them to the prompt. |
-| [`openai-modes`](extensions/openai-modes) | Adds `/fast` for OpenAI models. |
 | [`strata`](extensions/strata) | Discovers loaded models from a local Strata server at startup and on `/model` refresh. |
-
-### OpenAI Fast mode
-
-Type `/fast` to open the Fast menu for the current model.
-Use `/fast models` to choose another compatible model.
-`/fast on` requests priority processing and shows a Nerd Font bolt
-next to the model name. It indicates your selection, not the tier the server delivered.
-[Fast mode](https://developers.openai.com/api/docs/guides/fast-mode) can use more credits.
-
-Pi estimates cost per response. If OpenAI omits the tier, a Fast request uses
-Fast pricing, twice the standard rate for GPT-6.3 Astra. A reported downgrade
-uses standard pricing. Switching modes leaves earlier costs unchanged.
-On a subscription, the dollar amount estimates API cost, not your bill.
-
-`/fast off` requests standard processing. `/fast auto` leaves the provider default
-alone. Choices reset when you start, resume or reload a session.
 
 ### Web search
 

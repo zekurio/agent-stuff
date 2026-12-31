@@ -13,7 +13,7 @@ export const DEFAULT_CONTEXT_WINDOW = 32_768;
 export const MIN_OUTPUT_CAP = 4_096;
 
 export interface StrataConfig {
-  /** OpenAI-compatible base URL, always ending in `/v1`. */
+  /** Strata API base URL, always ending in `/v1`. */
   baseUrl: string;
   /** Server health endpoint derived from `baseUrl`. */
   healthUrl: string;
