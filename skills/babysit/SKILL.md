@@ -129,7 +129,6 @@ Many bots review every push on their own. Check their config or their earlier co
 | CodeRabbit | `@coderabbitai review` |
 | Gemini Code Assist | `/gemini review` |
 | Gardener | `/gardener review` |
-| Codex | `@codex review` |
 | Sourcery | `@sourcery-ai review` |
 
 For any other bot, use the command it lists in its own comments or docs. If a bot only reviews on request through GitHub's reviewer list, such as Copilot, request it again there.
