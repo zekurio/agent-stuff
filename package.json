@@ -13,6 +13,7 @@
   },
   "scripts": {
     "check": "tsc",
+    "test": "node --test tests/*.test.mjs",
     "typecheck": "tsc",
     "skills:check": "node scripts/update-skills.mjs --check",
     "skills:update": "node scripts/update-skills.mjs"
@@ -21,7 +22,7 @@
     "extensions": [
       "./extensions/firecrawl/index.ts",
       "./extensions/image-placeholders/index.ts",
-      "./extensions/openai-modes/index.ts",
+      "./extensions/openai-fast-models/index.ts",
       "./extensions/strata/index.ts"
     ],
     "skills": [

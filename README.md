@@ -38,24 +38,37 @@ vendored source silently.
 | --- | --- |
 | [`firecrawl`](extensions/firecrawl) | Adds `web_search` and `web_extract` tools backed by [Firecrawl](https://firecrawl.dev). |
 | [`image-placeholders`](extensions/image-placeholders) | Shows pasted and dropped images as `[Image #N]` and attaches them to the prompt. |
-| [`openai-modes`](extensions/openai-modes) | Adds `/fast` for OpenAI models. |
+| [`openai-fast-models`](extensions/openai-fast-models) | Adds Fast variants to `/model` for OpenAI and Codex. |
 | [`strata`](extensions/strata) | Discovers loaded models from a local Strata server at startup and on `/model` refresh. |
 
-### OpenAI Fast mode
+### OpenAI Fast models
 
-Type `/fast` to open the Fast menu for the current model.
-Use `/fast models` to choose another compatible model.
-`/fast on` requests priority processing and shows a Nerd Font bolt
-next to the model name. It indicates your selection, not the tier the server delivered.
+Use `/openai-models` to see the models and speeds that Pi and your local
+Codex CLI have in common. This picker reads `$CODEX_HOME/models_cache.json`
+(default `~/.codex/models_cache.json`) when the extension loads. If the file
+is missing or more than 24 hours old, open Codex and run `/reload` in Pi.
+The cache reflects the Codex account, which may differ from Pi's. It does
+not verify access or change `/model` or your saved scope.
+
+Search for `fast` in `/model` or start Pi with
+`pi --model openai/gpt-6.3-astra-fast`. If you logged in with
+`/login openai-codex`, use `openai-codex/gpt-6.3-astra-fast` instead.
+Choose the base model to return to the provider default. These entries
+replace the `/fast` command. The variants pick up `models.json` overrides
+for limits, input types and thinking levels at startup and on selection.
+
+Fast uses the same model and thinking levels but requests priority processing.
 [Fast mode](https://developers.openai.com/api/docs/guides/fast-mode) can use more credits.
+If OpenAI omits the tier, Pi estimates Fast pricing, twice the standard rate
+for GPT-6.3 Astra. A reported downgrade uses standard pricing. On a
+subscription, the dollar amount estimates API cost, not your bill.
 
-Pi estimates cost per response. If OpenAI omits the tier, a Fast request uses
-Fast pricing, twice the standard rate for GPT-6.3 Astra. A reported downgrade
-uses standard pricing. Switching modes leaves earlier costs unchanged.
-On a subscription, the dollar amount estimates API cost, not your bill.
-
-`/fast off` requests standard processing. `/fast auto` leaves the provider default
-alone. Choices reset when you start, resume or reload a session.
+The extension adds `-ultrafast` only when the Codex cache lists that speed
+for GPT-6.2 Astra, GPT-6.2 Sol, GPT-6 Astra or GPT-6.1 Sol.
+[Ultrafast](https://learn.chatgpt.com/docs/agent-configuration/speed) requires
+separate access and can use substantially more credits. Estimates follow
+[API pricing](https://developers.openai.com/api/docs/pricing?latest-pricing=ultrafast),
+not subscription allowance multipliers.
 
 ### Web search
 
@@ -121,6 +134,7 @@ To work on the extensions:
 ```sh
 npm install
 npm run check   # type-check against Pi's types
+npm test        # run offline OpenAI model tests
 ```
 
 ## Windows
