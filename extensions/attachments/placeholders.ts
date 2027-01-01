@@ -5,24 +5,14 @@ import { fileURLToPath } from "node:url";
 /** Extensions Pi can send as image content. Mime is checked again on submit. */
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"]);
 
-export const PLACEHOLDER = /\[Image #(\d+)\]/g;
+const VIDEO_EXTENSIONS = new Set([".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi", ".ogv"]);
 
-export function placeholder(id: number): string {
-  return `[Image #${id}]`;
-}
+export const PLACEHOLDER = /\[(?:Image|Video) #\d+\]/g;
 
-export function hasImageExtension(path: string): boolean {
-  return IMAGE_EXTENSIONS.has(extname(path).toLowerCase());
-}
-
-/** Placeholder ids in `text`, in order of first appearance. */
-export function placeholderIds(text: string): number[] {
-  const ids: number[] = [];
-  for (const match of text.matchAll(PLACEHOLDER)) {
-    const id = Number(match[1]);
-    if (!ids.includes(id)) ids.push(id);
-  }
-  return ids;
+export function attachmentKind(path: string): "Image" | "Video" | undefined {
+  const ext = extname(path).toLowerCase();
+  if (IMAGE_EXTENSIONS.has(ext)) return "Image";
+  if (VIDEO_EXTENSIONS.has(ext)) return "Video";
 }
 
 /** The shape of Intl.Segmenter output that Pi's editor works with. */
@@ -46,13 +36,13 @@ export interface Segment {
 export function mergePlaceholders(
   text: string,
   segments: Iterable<Segment>,
-  isKnown: (id: number) => boolean,
+  isKnown: (label: string) => boolean,
   hideSpaces: boolean,
 ): Iterable<Segment> {
-  if (!text.includes("[Image #")) return segments;
+  if (!text.includes(" #")) return segments;
   const spans: { start: number; end: number }[] = [];
   for (const match of text.matchAll(PLACEHOLDER)) {
-    if (isKnown(Number(match[1]))) {
+    if (isKnown(match[0])) {
       spans.push({ start: match.index, end: match.index + match[0].length });
     }
   }
@@ -85,7 +75,7 @@ export function mergePlaceholders(
  * Ways to read pasted or dropped text as a list of file paths, most literal
  * first. Terminals send dropped files as plain paths, shell-quoted or
  * backslash-escaped paths, or file:// URIs, one per line or separated by
- * spaces. The caller keeps the first reading whose paths are all images.
+ * spaces. The caller keeps the first reading whose paths are all supported attachments.
  */
 export function pathCandidates(text: string): string[][] {
   const trimmed = text.trim();

@@ -21,7 +21,7 @@
   "pi": {
     "extensions": [
       "./extensions/firecrawl/index.ts",
-      "./extensions/image-placeholders/index.ts",
+      "./extensions/attachments/index.ts",
       "./extensions/openai-fast-models/index.ts",
       "./extensions/strata/index.ts"
     ],

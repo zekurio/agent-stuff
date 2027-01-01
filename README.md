@@ -37,7 +37,7 @@ vendored source silently.
 | Extension | What it does |
 | --- | --- |
 | [`firecrawl`](extensions/firecrawl) | Adds `web_search` and `web_extract` tools backed by [Firecrawl](https://firecrawl.dev). |
-| [`image-placeholders`](extensions/image-placeholders) | Shows pasted and dropped images as `[Image #N]` and attaches them to the prompt. |
+| [`attachments`](extensions/attachments) | Shows pasted and dropped files as `[Image #N]` and `[Video #N]`. |
 | [`openai-fast-models`](extensions/openai-fast-models) | Adds Fast variants to `/model` for OpenAI and Codex. |
 | [`strata`](extensions/strata) | Discovers loaded models from a local Strata server at startup and on `/model` refresh. |
 
@@ -85,22 +85,25 @@ set. The environment variable `FIRECRAWL_API_KEY` takes precedence. For a
 self-hosted instance, set `FIRECRAWL_URL` and optionally `FIRECRAWL_API_KEY`.
 Custom endpoints never receive the key from the file.
 
-### Image placeholders
+### Attachments
 
-Stock Pi saves a `Ctrl+V` image to a temp file and types that path into the
-prompt. The model then has to call `read` on the path to see the image.
-`image-placeholders` puts `[Image #1]` in the editor instead and attaches the
-image to the prompt when you send it, so the model sees it right away.
-Dropping an image file into the terminal works the same way, whether the
-terminal sends a plain path, a quoted or escaped path, or a `file://` URI.
+Paste a file path or drop files into the terminal. The editor shows labels
+like `[Video #1] [Image #2]` in place of the paths. You can mix images and
+videos in one drop. Plain absolute paths, quoted or escaped paths, and
+`file://` URIs work. Pi's `Ctrl+V` shortcut also works for clipboard images.
 
-In terminals with Kitty or iTerm2 graphics, a thumbnail appears above the
-prompt when you paste an image. Move the cursor onto a label to preview that
-image again. Move away to hide it. In terminals that support file links,
-Cmd-click or Ctrl-click a label to open the original file.
+When you send the prompt, Pi attaches the images inline. For a video, the
+extension adds the **local file path** to the prompt so the agent can inspect
+the file with local tools. The model sees the path, not the video or its
+preview. Supported video extensions are MP4, MOV, M4V, WebM, MKV, AVI and OGV.
+
+In terminals with Kitty or iTerm2 graphics, move the cursor onto a label
+to preview it above the prompt. Video previews show the first frame and
+require `ffmpeg` on PATH. Move away to hide the preview. In terminals with
+file links, Cmd-click or Ctrl-click a label to open the original file.
 
 Numbers keep counting up for the whole Pi process, so a prompt recalled from
-history still attaches its own image. Backspace, Delete, and the arrow keys
+history still refers to its own files. Backspace, Delete, and the arrow keys
 treat a placeholder as one character, like Pi's `[paste #N]` markers. This
 wraps a private editor method, so a Pi update can quietly turn it back into
 character-by-character deletion. In bash mode (`!`) the real path is
