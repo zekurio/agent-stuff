@@ -21,10 +21,16 @@ export function registerAgents(pi: ExtensionAPI, config: Config) {
   const schedule = createPool(config.maxConcurrency);
   const agent = Type.String({ enum: Object.keys(config.agents) });
   const task = Type.String({ pattern: "\\S", description: "Self-contained task, including relevant paths or diff" });
+  const model = Type.Optional(Type.String({
+    pattern: "\\S",
+    description: "Override this job's model within its provider, e.g. gpt-6.1-terra. Omit for the role default.",
+  }));
+  const job = Type.Object({ agent, task, model }, { additionalProperties: false });
   const parameters = Type.Object({
     agent: Type.Optional(agent),
     task: Type.Optional(task),
-    tasks: Type.Optional(Type.Array(Type.Object({ agent, task }), { minItems: 1, maxItems: 8 })),
+    model,
+    tasks: Type.Optional(Type.Array(job, { minItems: 1, maxItems: 8 })),
   }, { additionalProperties: false });
 
   pi.registerCommand("agents", {
@@ -45,6 +51,7 @@ export function registerAgents(pi: ExtensionAPI, config: Config) {
     exposure: "model-only",
     description: [
       "Delegate read-only work in fresh contexts. Supply agent + task, or tasks for independent jobs in parallel.",
+      "Set model on a single job or each tasks entry to select a model. Honor the user's choice when specified.",
       "Children cannot see this conversation or run shell commands. Include all needed context.",
       `Reports are capped at ${config.maxReportChars} characters each and 50 KiB / 2000 lines combined.`,
       ...roles.map(([name, role]) => `${name}: ${role.description}`),
@@ -52,10 +59,10 @@ export function registerAgents(pi: ExtensionAPI, config: Config) {
     promptSnippet: "Delegate independent read-only tasks to specialized agents",
     parameters,
     async execute(_id, args, signal, onUpdate, ctx) {
-      const { agent, task, tasks } = args;
-      const jobs = tasks ?? (agent && task ? [{ agent, task }] : []);
-      if (!jobs.length || (tasks && (agent !== undefined || task !== undefined))) {
-        throw new Error("Supply either agent and task or a non-empty tasks array.");
+      const { agent, task, model, tasks } = args;
+      const jobs = tasks ?? (agent && task ? [{ agent, task, model }] : []);
+      if (!jobs.length || (tasks && (agent !== undefined || task !== undefined || model !== undefined))) {
+        throw new Error("Supply either agent, task and optional model or a tasks array with model on each job as needed.");
       }
       const runs: Progress[] = jobs.map(({ agent }) => ({ agent, status: "queued", turns: 0, tokens: 0 }));
       const update = () => onUpdate?.({
@@ -63,12 +70,12 @@ export function registerAgents(pi: ExtensionAPI, config: Config) {
         details: { runs: runs.map(run => ({ ...run })) },
       });
       update();
-      const reports = await Promise.all(jobs.map(async ({ agent, task }, index) => {
+      const reports = await Promise.all(jobs.map(async ({ agent, task, model }, index) => {
         const run = runs[index]!;
         let report: string;
         try {
           report = await schedule(signal, () =>
-            runAgent({ pi, ctx, config, task, signal, progress: run, update }),
+            runAgent({ pi, ctx, config, task, model, signal, progress: run, update }),
           );
           run.status = "done";
         } catch (error) {
@@ -79,7 +86,7 @@ export function registerAgents(pi: ExtensionAPI, config: Config) {
         if (report.length > config.maxReportChars) {
           report = `${report.slice(0, config.maxReportChars)}\n[Report truncated]`;
         }
-        return `#${index + 1} ${agent} (${run.status})\n${report}`;
+        return `#${index + 1} ${agent} (${run.status}${run.model ? `, ${run.model}` : ""})\n${report}`;
       }));
       const output = truncateHead(reports.join("\n\n"), { maxBytes: 50 * 1024 - 64, maxLines: 1998 });
       const text = output.content + (output.truncated ? "\n[Combined reports truncated]" : "");

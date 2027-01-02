@@ -160,7 +160,13 @@ outside the checkout. This is not a filesystem sandbox. For web research, grant
 write tools, MCP servers or further delegation. They use the current checkout
 without creating worktrees or session files.
 
-A tool call takes `{agent, task}` or up to eight jobs in `tasks`. Concurrent
+Ask Pi to "review these files with GPT 6.1 Terra" to override the model for
+one job. Pi can also choose different models for parallel reviews. Each job
+accepts an optional `model`, such as `gpt-6.1-terra` or `openai/gpt-6.1-terra`.
+The provider stays the one configured for the role, or the parent's provider
+when inherited. The role's thinking level and tools stay the same.
+
+A tool call takes `{agent, task, model?}` or up to eight jobs in `tasks`. Concurrent
 calls share the same slots. Timeouts start when a job leaves the queue.
 The parent can cancel queued and active work. Each report is limited to
 `maxReportChars`, and the combined output to 50 KiB or 2,000 lines.

@@ -72,9 +72,31 @@ interface RunOptions {
   ctx: ExtensionToolContext;
   config: Config;
   task: string;
+  model?: string;
   signal?: AbortSignal;
   progress: Progress;
   update: () => void;
+}
+
+function resolveModel(ctx: ExtensionToolContext, pin?: string, override?: string) {
+  const pinned = pin && pin !== "inherit" ? pin : undefined;
+  const requested = override?.trim() ?? pinned;
+  if (requested === undefined) {
+    if (!ctx.model) throw new Error("No model to inherit");
+    return ctx.model;
+  }
+
+  // Keep the configured provider so a local role cannot be routed to a cloud provider.
+  const provider = pinned ? pinned.slice(0, pinned.indexOf("/")) : ctx.model?.provider;
+  if (!provider) throw new Error("No provider to inherit");
+  const id = requested.startsWith(`${provider}/`) ? requested.slice(provider.length + 1) : requested;
+  let model = ctx.modelRegistry.find(provider, id);
+  if (!model && override) {
+    const normalized = id.toLowerCase().replace(/[\s_-]+/g, "-");
+    if (normalized !== id) model = ctx.modelRegistry.find(provider, normalized);
+  }
+  if (!model) throw new Error(`Unknown model "${requested}" for provider ${provider}. No fallback used.`);
+  return model;
 }
 
 export async function runAgent(options: RunOptions): Promise<string> {
@@ -82,13 +104,7 @@ export async function runAgent(options: RunOptions): Promise<string> {
   const role = config.agents[progress.agent];
   if (!role) throw new Error(`Unknown agent: ${progress.agent}`);
   const { modelRegistry } = ctx;
-  const pin = role.model;
-  let model = ctx.model;
-  if (pin && pin !== "inherit") {
-    const slash = pin.indexOf("/");
-    model = modelRegistry.find(pin.slice(0, slash), pin.slice(slash + 1));
-  }
-  if (!model) throw new Error(`Unknown model: ${pin ?? "inherit"}`);
+  const model = resolveModel(ctx, role.model, options.model);
 
   const agent = new Agent({
     initialState: {
