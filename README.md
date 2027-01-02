@@ -40,6 +40,7 @@ vendored source silently.
 | [`attachments`](extensions/attachments) | Shows pasted and dropped files as `[Image #N]` and `[Video #N]`. |
 | [`openai-fast-models`](extensions/openai-fast-models) | Adds Fast variants to `/model` for OpenAI and Codex. |
 | [`strata`](extensions/strata) | Discovers loaded models from a local Strata server at startup and on `/model` refresh. |
+| [`subagents`](extensions/subagents) | Delegates read-only tasks to independent agents with per-role tools, models and prompts. |
 
 ### OpenAI Fast models
 
@@ -120,6 +121,50 @@ input, and per-family thinking levels, and refreshes the catalog when you open
 `/model`. When Strata is stopped or unreachable, it registers an empty model
 list without blocking Pi startup.
 
+### Subagents
+
+The extension registers `subagent` and `/agents` only when `subagents.json`
+exists in Pi's agent directory. Home Manager can own the whole file:
+
+```nix
+home.file.".pi/agent/subagents.json".text = builtins.toJSON {
+  maxConcurrency = 3;
+  timeoutMs = 180000;
+  maxTurns = 12;
+  maxReportChars = 6000;
+  agents.explorer = {
+    description = "Trace code paths and tests.";
+    prompt = "Report the relevant callers and tests with file:line references.";
+    tools = ["read" "grep" "find" "ls"];
+    model = "inherit";
+    thinking = "low";
+  };
+};
+```
+
+Run `/reload`, then `/agents` to inspect the roles. Try asking Pi to run two
+explorers in parallel, one to trace model registration and one to find its tests.
+Each gets a fresh in-memory conversation. The parent must supply paths, diffs
+or other context in the task. Only the reports come back. Expand the tool row to
+read them. Pi counts each child's usage in `/session`.
+
+Each named role needs a description, prompt and tool list. Omit `model` to
+inherit the current model or pin it to `provider/model-id` from Pi's registry.
+Omit `thinking` to inherit the current level. A missing model or tool fails the
+task instead of falling back to another provider. The file is read from
+`~/.pi/agent` or `PI_CODING_AGENT_DIR`, never from the project.
+
+The four local tools above can read files accessible to your user, including
+outside the checkout. This is not a filesystem sandbox. For web research, grant
+`web_search` and `web_extract` from Firecrawl instead. Children have no shell,
+write tools, MCP servers or further delegation. They use the current checkout
+without creating worktrees or session files.
+
+A tool call takes `{agent, task}` or up to eight jobs in `tasks`. Concurrent
+calls share the same slots. Timeouts start when a job leaves the queue.
+The parent can cancel queued and active work. Each report is limited to
+`maxReportChars`, and the combined output to 50 KiB or 2,000 lines.
+
 ### Installation
 
 Without Nix, install the package with Pi:
@@ -137,7 +182,7 @@ To work on the extensions:
 ```sh
 npm install
 npm run check   # type-check against Pi's types
-npm test        # run offline OpenAI model tests
+npm test        # run offline extension tests
 ```
 
 ## Windows
