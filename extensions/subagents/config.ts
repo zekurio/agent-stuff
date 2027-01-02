@@ -3,27 +3,29 @@ import { join } from "node:path";
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
 
-const nonempty = Type.String({ pattern: "\\S" });
-const role = Type.Object(
-  {
-    description: nonempty,
-    prompt: nonempty,
-    model: Type.Optional(Type.String({ pattern: "^(inherit|[^/\\s]+/\\S+)$" })),
-    thinking: Type.Optional(Type.Union(
-      (["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const).map(level => Type.Literal(level)),
-    )),
-    tools: Type.Array(Type.String({ enum: ["read", "grep", "find", "ls", "web_search", "web_extract"] }), {
-      uniqueItems: true,
-    }),
-  },
-  { additionalProperties: false },
-);
+const thinkingLevels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+
+export const jobSchema = Type.Object({
+  task: Type.String({ pattern: "\\S", description: "Self-contained task, including relevant paths or diff" }),
+  label: Type.Optional(Type.String({ pattern: "^[^\\x00-\\x1f\\x7f]+$", maxLength: 80, description: "Short display name" })),
+  instructions: Type.Optional(Type.String({ pattern: "\\S", description: "Extra instructions for this task only" })),
+  model: Type.Optional(Type.String({
+    pattern: "\\S",
+    description: "Model override within the configured provider, e.g. gpt-6.1-terra",
+  })),
+  thinking: Type.Optional(Type.Enum(thinkingLevels, { type: "string" })),
+}, { additionalProperties: false });
+
+export type Job = Static<typeof jobSchema>;
 
 const schema = Type.Object(
   {
-    agents: Type.Record(Type.String({ pattern: "^[a-z][a-z0-9_-]*$" }), role, {
-      minProperties: 1,
-      additionalProperties: false,
+    defaults: Type.Object({
+      model: Type.String({ pattern: "^(inherit|[^/\\s]+/\\S+)$" }),
+      thinking: Type.Enum(["inherit", ...thinkingLevels]),
+    }, { additionalProperties: false }),
+    tools: Type.Array(Type.Enum(["read", "grep", "find", "ls", "web_search", "web_extract"]), {
+      uniqueItems: true,
     }),
     maxConcurrency: Type.Integer({ minimum: 1, maximum: 32 }),
     timeoutMs: Type.Integer({ minimum: 1, maximum: 2_147_483_647 }),
@@ -34,7 +36,6 @@ const schema = Type.Object(
 );
 
 export type Config = Static<typeof schema>;
-export type Role = Static<typeof role>;
 
 export function loadConfig(dir: string): Config | undefined {
   const path = join(dir, "subagents.json");

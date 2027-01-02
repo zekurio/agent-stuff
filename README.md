@@ -40,7 +40,7 @@ vendored source silently.
 | [`attachments`](extensions/attachments) | Shows pasted and dropped files as `[Image #N]` and `[Video #N]`. |
 | [`openai-fast-models`](extensions/openai-fast-models) | Adds Fast variants to `/model` for OpenAI and Codex. |
 | [`strata`](extensions/strata) | Discovers loaded models from a local Strata server at startup and on `/model` refresh. |
-| [`subagents`](extensions/subagents) | Delegates read-only tasks to independent agents with per-role tools, models and prompts. |
+| [`subagents`](extensions/subagents) | Delegates read-only tasks with optional per-task models, thinking levels and instructions. |
 
 ### OpenAI Fast models
 
@@ -132,44 +132,41 @@ home.file.".pi/agent/subagents.json".text = builtins.toJSON {
   timeoutMs = 180000;
   maxTurns = 12;
   maxReportChars = 6000;
-  agents.explorer = {
-    description = "Trace code paths and tests.";
-    prompt = "Report the relevant callers and tests with file:line references.";
-    tools = ["read" "grep" "find" "ls"];
+  defaults = {
     model = "inherit";
-    thinking = "low";
+    thinking = "inherit";
   };
+  tools = ["read" "grep" "find" "ls" "web_search" "web_extract"];
 };
 ```
 
-Run `/reload`, then `/agents` to inspect the roles. Try asking Pi to run two
-explorers in parallel, one to trace model registration and one to find its tests.
-Each gets a fresh in-memory conversation. The parent must supply paths, diffs
-or other context in the task. Only the reports come back. Expand the tool row to
-read them. Pi counts each child's usage in `/session`.
+If upgrading from named roles, replace the `agents` block with `defaults`
+and `tools` as shown above. Pi reads this file from `~/.pi/agent` or
+`PI_CODING_AGENT_DIR`, never from the project. Run `/reload`, then `/agents`
+to inspect the defaults, allowed tools and limits.
 
-Each named role needs a description, prompt and tool list. Omit `model` to
-inherit the current model or pin it to `provider/model-id` from Pi's registry.
-Omit `thinking` to inherit the current level. A missing model or tool fails the
-task instead of falling back to another provider. The file is read from
-`~/.pi/agent` or `PI_CODING_AGENT_DIR`, never from the project.
+Ask Pi to "trace model registration and find its tests in parallel" or
+"review these files with GPT 6.1 Terra". Each job gets a fresh in-memory
+conversation. The parent supplies paths, diffs or other context in the task.
+Only the reports come back. Expand the tool row to read them. Pi counts each
+child's usage in `/session`.
 
-The four local tools above can read files accessible to your user, including
-outside the checkout. This is not a filesystem sandbox. For web research, grant
-`web_search` and `web_extract` from Firecrawl instead. Children have no shell,
+Only `task` is required for a single job. The parent can add a display
+`label`, extra `instructions`, a `model` and a `thinking` level. For parallel
+work, pass up to eight jobs in `tasks` with options on each job. Overrides
+last for one job. Otherwise Pi uses the configured defaults. Use `inherit`
+to follow the parent session, or set a fixed model as `provider/model-id`.
+A model override must use that same provider. Unknown models fail the job.
+
+All jobs share the configured tool list. Calls cannot select tools. The local
+tools can read files accessible to your user, including outside the checkout.
+Web tools are available only when Firecrawl is active. Children have no shell,
 write tools, MCP servers or further delegation. They use the current checkout
 without creating worktrees or session files.
 
-Ask Pi to "review these files with GPT 6.1 Terra" to override the model for
-one job. Pi can also choose different models for parallel reviews. Each job
-accepts an optional `model`, such as `gpt-6.1-terra` or `openai/gpt-6.1-terra`.
-The provider stays the one configured for the role, or the parent's provider
-when inherited. The role's thinking level and tools stay the same.
-
-A tool call takes `{agent, task, model?}` or up to eight jobs in `tasks`. Concurrent
-calls share the same slots. Timeouts start when a job leaves the queue.
-The parent can cancel queued and active work. Each report is limited to
-`maxReportChars`, and the combined output to 50 KiB or 2,000 lines.
+Concurrent calls share the same slots. Timeouts start when a job leaves the
+queue. The parent can cancel queued and active work. Each report is limited
+to `maxReportChars`, and the combined output to 50 KiB or 2,000 lines.
 
 ### Installation
 

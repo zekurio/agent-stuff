@@ -10,17 +10,15 @@ import { loadConfig } from "../extensions/subagents/config.ts";
 import { registerAgents } from "../extensions/subagents/index.ts";
 
 const config = {
-  agents: {
-    scout: { prompt: "Map callers", description: "Explore", tools: ["read", "grep", "find", "ls"] },
-    docs: { prompt: "Read sources", description: "Search", model: "local/org/id", thinking: "low", tools: ["web_search"] },
-  },
+  defaults: { model: "inherit", thinking: "inherit" },
+  tools: ["read", "grep", "find", "ls", "web_search", "web_extract"],
   maxConcurrency: 2,
   timeoutMs: 2000,
   maxTurns: 3,
   maxReportChars: 100,
 };
 
-test("no file disables registration; invalid roles and limits fail closed", t => {
+test("no file disables registration; invalid tools, defaults and limits fail closed", t => {
   const dir = mkdtempSync(join(tmpdir(), "subagent-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   assert.equal(loadConfig(dir), undefined);
@@ -32,8 +30,11 @@ test("no file disables registration; invalid roles and limits fail closed", t =>
   for (const change of [{ maxConcurrency: 0 }, { timeoutMs: -1 }, { agents: {} }, { typo: true }]) {
     assert.throws(() => read({ ...config, ...change }), /subagents.json/);
   }
-  for (const change of [{ tools: ["bash"] }, { model: "unknown" }, { thinking: "deep" }, { prompt: " " }]) {
-    assert.throws(() => read({ ...config, agents: { scout: { ...config.agents.scout, ...change } } }), /scout/);
+  for (const change of [{ tools: ["bash"] }, { tools: ["read", "read"] }, { tools: ["subagent"] }]) {
+    assert.throws(() => read({ ...config, ...change }), /tools/);
+  }
+  for (const change of [{ model: "unknown" }, { thinking: "deep" }]) {
+    assert.throws(() => read({ ...config, defaults: { ...config.defaults, ...change } }), /defaults/);
   }
 });
 
@@ -79,7 +80,17 @@ function harness(respond, overrides = {}) {
   return { ctx, run, requests, updates, usage, parameters: tool.parameters };
 }
 
-const job = { agent: "scout", task: "Find the package name" };
+const job = { task: "Find the package name" };
+
+test("only task is required; job options cannot change the tool set", () => {
+  const { parameters } = harness(async () => "done");
+  assert.ok(Value.Check(parameters, job));
+  assert.ok(Value.Check(parameters, { tasks: [job, { ...job, thinking: "off", label: "Check" }] }));
+  for (const field of [{ tools: ["bash"] }, { agent: "scout" }, { thinking: "deep" }, { task: " " }]) {
+    assert.ok(!Value.Check(parameters, { ...job, ...field }));
+    assert.ok(!Value.Check(parameters, { tasks: [{ ...job, ...field }] }));
+  }
+});
 
 test("a fresh read-only child returns just the final report and records each turn once", async () => {
   const { run, requests, updates, usage } = harness(async messages => messages.at(-1).role === "user"
@@ -90,7 +101,7 @@ test("a fresh read-only child returns just the final report and records each tur
   assert.doesNotMatch(JSON.stringify(result), /devDependencies/);
   assert.equal(requests.length, 2);
   const system = getCurrentSystemMessage(requests[0].messages);
-  assert.match(system.content, /Map callers/);
+  assert.match(system.content, /read-only subagent/);
   assert.deepEqual(system.toolsAdded.map(t => t.name).sort(), ["find", "grep", "ls", "read"]);
   assert.equal(requests[0].model.id, "parent");
   assert.equal(requests[0].options.reasoning, "medium");
@@ -100,16 +111,18 @@ test("a fresh read-only child returns just the final report and records each tur
   assert.equal(result.details.runs[0].tokens, 84);
 });
 
-test("web role uses only the configured parent tool and exact provider/model", async () => {
+test("only configured web tools are forwarded, and defaults apply without overrides", async () => {
   const { run, requests, ctx } = harness(async messages => messages.at(-1).role === "user"
-    ? { name: "web_search", arguments: { query: "pi" } } : "done");
-  ctx.tools = ["web_search", "bash", "subagent"].map(name => ({ name, parameters: { type: "object" } }));
+    ? { name: "web_search", arguments: { query: "pi" } } : "done", {
+      defaults: { model: "local/org/id", thinking: "low" }, tools: ["web_search"],
+    });
+  ctx.tools = ["web_search", "web_extract", "bash", "subagent"].map(name => ({ name, parameters: { type: "object" } }));
   const calls = [];
   ctx.executeTool = async (name, args) => {
     calls.push([name, args]);
     return { result: { content: [{ type: "text", text: "hit" }] }, isError: false };
   };
-  const result = await run({ agent: "docs", task: "Research pi" });
+  const result = await run({ task: "Research pi" });
   assert.equal(result.isError, false);
   assert.deepEqual(requests[0].model, { provider: "local", id: "org/id" });
   assert.equal(requests[0].options.reasoning, "low");
@@ -117,9 +130,9 @@ test("web role uses only the configured parent tool and exact provider/model", a
   assert.deepEqual(calls, [["web_search", { query: "pi" }]]);
 });
 
-test("a one-off model does not change the role, provider or subsequent jobs", async () => {
+test("job options only apply to one task and cannot change providers", async () => {
   const { run, requests, usage, parameters } = harness(async () => "done");
-  const override = { ...job, model: "GPT 6.1 Terra" };
+  const override = { ...job, model: "GPT 6.1 Terra", thinking: "high", instructions: "Map callers", label: "Code paths" };
   assert.ok(Value.Check(parameters, job));
   assert.ok(Value.Check(parameters, override));
   assert.ok(Value.Check(parameters, { tasks: [job, override] }));
@@ -127,10 +140,15 @@ test("a one-off model does not change the role, provider or subsequent jobs", as
   const result = await run(override);
   assert.equal(result.isError, false);
   assert.match(result.content[0].text, /test\/gpt-6\.1-terra/);
-  assert.equal(requests[0].options.reasoning, "medium");
+  assert.equal(requests[0].options.reasoning, "high");
+  assert.match(getCurrentSystemMessage(requests[0].messages).content, /Map callers/);
+  assert.equal(result.details.runs[0].label, "Code paths");
+  assert.equal(usage[0].note, "Code paths");
   assert.equal(usage[0].model, "gpt-6.1-terra");
   await run(job);
   assert.equal(requests[1].model.id, "parent");
+  assert.equal(requests[1].options.reasoning, "medium");
+  assert.doesNotMatch(getCurrentSystemMessage(requests[1].messages).content, /Map callers/);
   for (const model of ["unknown", "local/org/id"]) {
     const rejected = await run({ ...job, model });
     assert.equal(rejected.isError, true);
@@ -141,13 +159,13 @@ test("a one-off model does not change the role, provider or subsequent jobs", as
 
 test("parallel jobs can override a pinned model independently, including namespaced IDs", async () => {
   const { run, requests } = harness(async () => "done", {
-    agents: { scout: { ...config.agents.scout, model: "local/org/id" } },
+    defaults: { model: "local/org/id", thinking: "low" },
   });
-  const result = await run({ tasks: [job, { ...job, model: "local/org/other" }, { ...job, model: "org/other" }] });
+  const result = await run({ tasks: [job, { ...job, model: "local/org/other", thinking: "off" }, { ...job, model: "org/other" }] });
   assert.equal(result.isError, false);
   assert.deepEqual(result.details.runs.map(r => r.model), ["local/org/id", "local/org/other", "local/org/other"]);
   await assert.rejects(run({ model: "local/org/other", tasks: [job] }), /each job/);
-  assert.equal(requests.length, 3);
+  assert.deepEqual(requests.map(r => r.options.reasoning), ["low", undefined, "low"]);
 });
 
 test("parallel calls share capacity and preserve task order, errors and report limits", async () => {
@@ -160,14 +178,16 @@ test("parallel calls share capacity and preserve task order, errors and report l
     return task;
   }, { maxReportChars: 40 });
   const [batch, sibling] = await Promise.all([
-    run({ tasks: ["slow", "fast", "x".repeat(60)].map(task => ({ ...job, task })).concat({ agent: "docs", task: "a" }) }),
+    run({ tasks: ["slow", "fast", "x".repeat(60)].map(task => ({ ...job, task })).concat({ model: "missing", task: "a" }) }),
     run(job),
   ]);
   assert.equal(peak, 2);
   assert.equal(sibling.isError, false);
   assert.equal(batch.isError, true);
-  assert.match(batch.content[0].text, /slow.*fast.*x{40}\n\[Report truncated\].*web_search unavailable/s);
+  assert.match(batch.content[0].text, /slow.*fast.*x{40}\n\[Report truncated\].*Unknown model/s);
   await assert.rejects(run({ ...job, tasks: [job] }), /either/);
+  await assert.rejects(run({}), /either/);
+  await assert.rejects(run({ tasks: [job], label: "batch" }), /either/);
 });
 
 test("timeouts and cancellation abort active children and remove queued work", async () => {
